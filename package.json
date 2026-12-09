@@ -67,7 +67,6 @@
     "url": "https://github.com/taocan-ai/bittensor-mldsa/issues"
   },
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   }
 }
