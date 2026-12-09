@@ -1,4 +1,4 @@
-# bittensor-mldsa
+# @taocan/bittensor-mldsa
 
 Post-quantum **ML-DSA-65** (FIPS 204) accounts and transaction signing for **Bittensor**,
 in TypeScript. It is byte-compatible with subtensor's fixed-key ML-DSA scheme (profile 5,
@@ -13,14 +13,14 @@ accepts them.
 ## Install
 
 ```sh
-npm i bittensor-mldsa @polkadot/api
+npm i @taocan/bittensor-mldsa @polkadot/api
 ```
 
 ## Usage
 
 ```ts
 import { ApiPromise, WsProvider } from '@polkadot/api'
-import { mldsaAccount, newMnemonic, signExtrinsic } from 'bittensor-mldsa'
+import { mldsaAccount, newMnemonic, signExtrinsic } from '@taocan/bittensor-mldsa'
 
 const mnemonic = newMnemonic() // 24 words; keep it secret
 const account = mldsaAccount(mnemonic)

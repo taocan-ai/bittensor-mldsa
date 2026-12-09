@@ -1,5 +1,5 @@
 {
-  "name": "bittensor-mldsa",
+  "name": "@taocan/bittensor-mldsa",
   "type": "module",
   "version": "0.1.0",
   "description": "Post-quantum ML-DSA-65 (FIPS 204) accounts and transaction signing for Bittensor in TypeScript, byte-compatible with subtensor",
@@ -65,5 +65,9 @@
   "homepage": "https://github.com/taocan-ai/bittensor-mldsa#readme",
   "bugs": {
     "url": "https://github.com/taocan-ai/bittensor-mldsa/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }
