@@ -1,0 +1,69 @@
+{
+  "name": "bittensor-mldsa",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Post-quantum ML-DSA-65 (FIPS 204) accounts and transaction signing for Bittensor in TypeScript, byte-compatible with subtensor",
+  "license": "Apache-2.0",
+  "keywords": [
+    "bittensor",
+    "subtensor",
+    "post-quantum",
+    "ml-dsa",
+    "dilithium",
+    "fips-204",
+    "polkadot",
+    "substrate"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "peerDependencies": {
+    "@polkadot/api": ">=16"
+  },
+  "peerDependenciesMeta": {
+    "@polkadot/api": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
+    "@noble/post-quantum": "^0.8.0",
+    "@polkadot/util": "^14.0.3",
+    "@polkadot/util-crypto": "^14.0.3"
+  },
+  "devDependencies": {
+    "@polkadot/api": "^17.0.2",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/taocan-ai/bittensor-mldsa.git"
+  },
+  "homepage": "https://github.com/taocan-ai/bittensor-mldsa#readme",
+  "bugs": {
+    "url": "https://github.com/taocan-ai/bittensor-mldsa/issues"
+  }
+}

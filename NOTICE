@@ -1,0 +1,8 @@
+bittensor-mldsa
+Copyright 2026 the taocan contributors
+
+This product is a TypeScript port of the fixed-key ML-DSA account scheme from
+subtensor (https://github.com/RaoFoundation/subtensor), licensed under the Apache
+License 2.0: primitives/hashed/src/mldsa.rs and sdk/bittensor-core/src/keys/mldsa.rs
+(commit 3efc1d78cd9f64f8e27a40cada82669295782f5f, runtime spec 499).
+ML-DSA itself is provided by @noble/post-quantum (MIT).
