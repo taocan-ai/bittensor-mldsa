@@ -58,4 +58,4 @@ first. Changing any derivation constant changes the resulting addresses.
 ## License
 
 Apache-2.0. Ported from [subtensor](https://github.com/RaoFoundation/subtensor), also
-Apache-2.0; see NOTICE. Built for and used by [taocan](https://www.taocan.bot), the Bittensor trading bot for Telegram.
+Apache-2.0; see NOTICE. Built for and used by [taocan](https://taocan.ai), the Bittensor trading bot for Telegram.
