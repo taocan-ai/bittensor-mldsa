@@ -1,7 +1,7 @@
 {
   "name": "@taocan/bittensor-mldsa",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Post-quantum ML-DSA-65 (FIPS 204) accounts and transaction signing for Bittensor in TypeScript, byte-compatible with subtensor",
   "license": "Apache-2.0",
   "keywords": [
