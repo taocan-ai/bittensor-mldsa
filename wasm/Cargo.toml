@@ -1,0 +1,29 @@
+[package]
+name = "bittensor-falcon-wasm"
+version = "0.2.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "fn-dsa 0.3.0 (original Falcon) key generation, signing and verification for Bittensor Falcon accounts, as a WASM module"
+
+[lib]
+crate-type = ["cdylib"]
+
+# The exact backend subtensor pins in primitives/hashed/Cargo.toml. The 0.4 series
+# is a different, incompatible format: never bump these without new profile ids.
+[dependencies]
+fn-dsa-comm = { version = "=0.3.0", default-features = false, features = ["no_avx2"] }
+fn-dsa-kgen = { version = "=0.3.0", default-features = false, features = ["no_avx2"] }
+fn-dsa-sign = { version = "=0.3.0", default-features = false, features = ["no_avx2"] }
+fn-dsa-vrfy = { version = "=0.3.0", default-features = false, features = ["no_avx2"] }
+zeroize = { version = "1", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+overflow-checks = false
+incremental = false

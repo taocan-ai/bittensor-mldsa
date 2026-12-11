@@ -15,3 +15,28 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
+  # Rebuilds the Falcon WASM module from wasm/ with the pinned toolchain and lockfile
+  # and fails unless it is byte-identical to the committed wasm/falcon.wasm.
+  wasm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.89.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+      - name: Build (twice, from clean) and compare with the committed module
+        run: |
+          if [ -f wasm/falcon.wasm ]; then
+            scripts/build-wasm.sh --check
+            rm -rf wasm/target
+            scripts/build-wasm.sh --check
+          else
+            scripts/build-wasm.sh
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: falcon-wasm
+          path: wasm/target/wasm32-unknown-unknown/release/bittensor_falcon_wasm.wasm
+          if-no-files-found: error

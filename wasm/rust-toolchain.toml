@@ -1,0 +1,5 @@
+# Pinned so the WASM build is reproducible. Same version as subtensor's toolchain.
+[toolchain]
+channel = "1.89.0"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]
