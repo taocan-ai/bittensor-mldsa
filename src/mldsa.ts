@@ -62,7 +62,7 @@ function u64le(v: bigint): Uint8Array {
   return b
 }
 
-/** New wallet mnemonic. ML-DSA wallets require 24 words (256 bits). */
+/** New wallet mnemonic. Post-quantum wallets require 24 words (256 bits). */
 export function newMnemonic(): string {
   return mnemonicGenerate(24)
 }
@@ -70,7 +70,7 @@ export function newMnemonic(): string {
 /** Master seed: first 32 bytes of the BIP39 seed of a 24-word mnemonic. */
 export function masterFromMnemonic(mnemonic: string, passphrase = ''): Uint8Array {
   if (mnemonic.trim().split(/\s+/).length !== 24 || !mnemonicValidate(mnemonic))
-    throw new Error('ML-DSA wallets need a valid 24-word mnemonic')
+    throw new Error('post-quantum wallets need a valid 24-word mnemonic')
   return mnemonicToLegacySeed(mnemonic, passphrase, false, 32)
 }
 

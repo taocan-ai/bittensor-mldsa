@@ -25,6 +25,9 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      # The published Falcon module must be exactly what the committed sources build.
+      - run: rustup toolchain install 1.89.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+      - run: sh scripts/build-wasm.sh --check
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
