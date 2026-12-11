@@ -6,7 +6,7 @@
 //! call the runtime makes. Everything else (HKDF, commitments, account ids, the
 //! transaction digest, the proof layout) is hashing and lives in TypeScript.
 //!
-//! No allocator and no bindings generator. The host talks to the module through
+//! No heap and no bindings generator. The host talks to the module through
 //! one fixed buffer (`falcon_io`): it writes the inputs at offset 0, calls a
 //! function, and reads the outputs back from offset 0.
 //!
@@ -31,6 +31,18 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     // Traps: the host sees a WebAssembly.RuntimeError and no output.
     core::arch::wasm32::unreachable()
 }
+
+/// zeroize's default features link `alloc`, so a global allocator must exist, but
+/// nothing here allocates. Any allocation attempt fails and traps.
+struct NoAlloc;
+unsafe impl core::alloc::GlobalAlloc for NoAlloc {
+    unsafe fn alloc(&self, _: core::alloc::Layout) -> *mut u8 {
+        core::ptr::null_mut()
+    }
+    unsafe fn dealloc(&self, _: *mut u8, _: core::alloc::Layout) {}
+}
+#[global_allocator]
+static ALLOCATOR: NoAlloc = NoAlloc;
 
 const VERSION: u8 = 2;
 const SEED_LEN: usize = 32;
