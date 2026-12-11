@@ -109,7 +109,7 @@ fn shake256_64(parts: &[&[u8]]) -> [u8; 64] {
     out
 }
 
-fn verify_digest(logn: u32, public_key: &[u8], digest: &[u8; 64], signature: &[u8]) -> bool {
+fn verify_message(logn: u32, public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
     if public_key.len() != vrfy_key_size(logn)
         || signature.len() != signature_size(logn)
         || public_key.first() != Some(&(logn as u8))
@@ -119,7 +119,7 @@ fn verify_digest(logn: u32, public_key: &[u8], digest: &[u8; 64], signature: &[u
     let Some(key) = VerifyingKeyStandard::decode(public_key) else {
         return false;
     };
-    key.verify(signature, &DOMAIN_NONE, &HASH_ID_ORIGINAL_FALCON, digest)
+    key.verify(signature, &DOMAIN_NONE, &HASH_ID_ORIGINAL_FALCON, message)
 }
 
 fn io() -> &'static mut [u8; IO_LEN] {
@@ -228,26 +228,35 @@ pub extern "C" fn falcon_sign(profile: u32) -> u32 {
     randomness.zeroize();
     binding.zeroize();
     // Detect signing faults before a client submits an unusable authorization.
-    if !verify_digest(logn, &public[..pk_len], &digest, &signature[..sig_len]) {
+    if !verify_message(logn, &public[..pk_len], &digest, &signature[..sig_len]) {
         return 0;
     }
     io[..sig_len].copy_from_slice(&signature[..sig_len]);
     sig_len as u32
 }
 
-/// in:  digest[64] || public_key || signature
+/// in:  public_key || signature || message[message_len]
 /// Returns 1 when the signature is valid, 0 otherwise. This is the same call the
-/// runtime makes (fn-dsa-vrfy, original Falcon hash id, no domain context).
+/// runtime makes (fn-dsa-vrfy, original Falcon hash id, no domain context); there
+/// the message is always the 64-byte transaction digest.
 #[no_mangle]
-pub extern "C" fn falcon_verify(profile: u32) -> u32 {
+pub extern "C" fn falcon_verify(profile: u32, message_len: u32) -> u32 {
     let Some(logn) = logn(profile) else {
         return 0;
     };
     let io = io();
     let (pk_len, sig_len) = (vrfy_key_size(logn), signature_size(logn));
-    let mut digest = [0u8; DIGEST_LEN];
-    digest.copy_from_slice(&io[..DIGEST_LEN]);
-    let public = &io[DIGEST_LEN..DIGEST_LEN + pk_len];
-    let signature = &io[DIGEST_LEN + pk_len..DIGEST_LEN + pk_len + sig_len];
-    verify_digest(logn, public, &digest, signature) as u32
+    let start = pk_len + sig_len;
+    let Some(end) = start.checked_add(message_len as usize) else {
+        return 0;
+    };
+    if end > IO_LEN {
+        return 0;
+    }
+    verify_message(
+        logn,
+        &io[..pk_len],
+        &io[pk_len..start],
+        &io[start..end],
+    ) as u32
 }
