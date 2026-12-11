@@ -253,10 +253,6 @@ pub extern "C" fn falcon_verify(profile: u32, message_len: u32) -> u32 {
     if end > IO_LEN {
         return 0;
     }
-    verify_message(
-        logn,
-        &io[..pk_len],
-        &io[pk_len..start],
-        &io[start..end],
-    ) as u32
+    let (public_key, signature, message) = (&io[..pk_len], &io[pk_len..start], &io[start..end]);
+    verify_message(logn, public_key, message, signature) as u32
 }
