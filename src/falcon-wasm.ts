@@ -34,7 +34,8 @@ export function setFalconWasm(wasm: FalconWasmSource): void {
 }
 
 async function instantiate(): Promise<FalconWasm> {
-  const src = source ?? (await import('./falcon-wasm-bytes.js')).falconWasmBytes()
+  // Awaited so an embedder may swap in a bytes module that reads the file instead.
+  const src = source ?? await (await import('./falcon-wasm-bytes.js')).falconWasmBytes()
   const instance = src instanceof WebAssembly.Module
     ? await WebAssembly.instantiate(src, {})
     : (await WebAssembly.instantiate(src as BufferSource, {})).instance
