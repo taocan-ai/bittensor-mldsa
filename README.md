@@ -32,6 +32,19 @@ const hex = await signExtrinsic(api, account, tx)
 const hash = await api.rpc.author.submitExtrinsic(hex)
 ```
 
+### Sign and verify without a chain
+
+```ts
+import { fixedKey, masterFromMnemonic, newMnemonic, signPayload, verifySignerAddress } from '@taocan/bittensor-mldsa'
+
+const key = fixedKey(masterFromMnemonic(newMnemonic()))
+const payload = new TextEncoder().encode('any SCALE-encoded signing payload')
+
+const signer = signPayload(key, payload) // 5367-byte signer address (header + signature)
+console.log(verifySignerAddress(signer, payload)) // true, the same checks the runtime runs
+console.log(verifySignerAddress(signer, new Uint8Array([1]))) // false
+```
+
 Low-level building blocks are exported too: `masterFromMnemonic`, `deriveKeySeed`,
 `fixedKey`, `commitment`, `descriptor`, `accountId`, `header`, `signPayload`,
 `verifySignerAddress`, and the domain constants.
