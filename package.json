@@ -1,5 +1,5 @@
 {
-  "name": "@taocan/bittensor-mldsa",
+  "name": "@taocan/bittensor-post-quantum",
   "type": "module",
   "version": "0.2.0",
   "description": "Post-quantum ML-DSA-65 (FIPS 204) and Falcon-512/1024 accounts and transaction signing for Bittensor in TypeScript, byte-compatible with subtensor",
@@ -23,12 +23,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./mldsa": {
+      "types": "./dist/mldsa-entry.d.ts",
+      "import": "./dist/mldsa-entry.js"
+    },
+    "./falcon": {
+      "types": "./dist/falcon-entry.d.ts",
+      "import": "./dist/falcon-entry.js"
+    },
     "./falcon.wasm": "./dist/falcon.wasm"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
     "LICENSE",
+    "MIGRATING.md",
     "NOTICE",
     "README.md",
     "dist",

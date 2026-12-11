@@ -9,7 +9,7 @@
  * Runtimes that forbid compiling WASM from bytes at run time (Cloudflare Workers) must
  * hand over a precompiled module once, before the first Falcon call:
  *
- *   import wasm from '@taocan/bittensor-mldsa/falcon.wasm'
+ *   import wasm from '@taocan/bittensor-post-quantum/falcon.wasm'
  *   setFalconWasm(wasm)
  */
 export interface FalconWasm {

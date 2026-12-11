@@ -1,5 +1,8 @@
 # Publishes to npm when a GitHub release is published (tag vX.Y.Z must match package.json).
 # Uses npm trusted publishing (OIDC): no npm token is stored anywhere.
+# The package is @taocan/bittensor-post-quantum (formerly @taocan/bittensor-mldsa). The
+# trusted publisher is configured per package on npmjs.com, so the new name needs its
+# own entry (this repository, workflow file release.yml) before the first release.
 name: release
 on:
   release:
@@ -25,6 +28,8 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - name: Package name is the one this workflow may publish
+        run: test "$(node -p "require('./package.json').name")" = "@taocan/bittensor-post-quantum"
       # The published Falcon module must be exactly what the committed sources build.
       - run: rustup toolchain install 1.89.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
       - run: sh scripts/build-wasm.sh --check

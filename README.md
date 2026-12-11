@@ -1,4 +1,8 @@
-# @taocan/bittensor-mldsa
+# @taocan/bittensor-post-quantum
+
+> Formerly `@taocan/bittensor-post-quantum`. From 0.2.0 the package has this scheme-neutral
+> name, because it now covers Falcon too. The API is unchanged for ML-DSA users: only
+> the import name changes. See [MIGRATING.md](MIGRATING.md).
 
 Post-quantum accounts and transaction signing for **Bittensor**, in TypeScript:
 **ML-DSA-65** (FIPS 204) and **Falcon-512 / Falcon-1024**. It is byte-compatible with
@@ -26,14 +30,14 @@ a wallet you need the mnemonic and the scheme it was created with.
 ## Install
 
 ```sh
-npm i @taocan/bittensor-mldsa @polkadot/api
+npm i @taocan/bittensor-post-quantum @polkadot/api
 ```
 
 ## Usage
 
 ```ts
 import { ApiPromise, WsProvider } from '@polkadot/api'
-import { mldsaAccount, newMnemonic, signExtrinsic } from '@taocan/bittensor-mldsa'
+import { mldsaAccount, newMnemonic, signExtrinsic } from '@taocan/bittensor-post-quantum'
 
 const mnemonic = newMnemonic() // 24 words; keep it secret
 const account = mldsaAccount(mnemonic)
@@ -48,7 +52,7 @@ const hash = await api.rpc.author.submitExtrinsic(hex)
 ### Sign and verify without a chain
 
 ```ts
-import { fixedKey, masterFromMnemonic, newMnemonic, signPayload, verifySignerAddress } from '@taocan/bittensor-mldsa'
+import { fixedKey, masterFromMnemonic, newMnemonic, signPayload, verifySignerAddress } from '@taocan/bittensor-post-quantum'
 
 const key = fixedKey(masterFromMnemonic(newMnemonic()))
 const payload = new TextEncoder().encode('any SCALE-encoded signing payload')
@@ -62,10 +66,29 @@ Low-level building blocks are exported too: `masterFromMnemonic`, `deriveKeySeed
 `fixedKey`, `commitment`, `descriptor`, `accountId`, `header`, `signPayload`,
 `verifySignerAddress`, and the domain constants.
 
+### Entry points
+
+One package, three ways in. All of them are tree-shakeable (`sideEffects: false`).
+
+| Import | Contains | Falcon WASM in your bundle |
+| --- | --- | --- |
+| `@taocan/bittensor-post-quantum` | both schemes; `signExtrinsic` takes either account | only as a lazy chunk, loaded on the first Falcon call |
+| `@taocan/bittensor-post-quantum/mldsa` | ML-DSA-65 only (the 0.1 API of `@taocan/bittensor-mldsa`) | never: this entry point does not import Falcon |
+| `@taocan/bittensor-post-quantum/falcon` | Falcon-512/1024 only | yes (lazy), or your own module via `setFalconWasm` |
+
+If you only use ML-DSA and your bundler cannot split lazy imports into a separate chunk
+(a Cloudflare Worker is a single file), import from `/mldsa`. A test walks that entry
+point's imports and fails if it ever reaches a Falcon file.
+
+Minified with esbuild, `@polkadot/*` external: an ML-DSA-only bundle is 79 kB (28 kB
+gzip), from `/mldsa` or from the root when you call `signMldsaExtrinsic`. A single-file
+bundle that can sign with either scheme is 299 kB (126 kB gzip). With code splitting the
+Falcon module is its own 217 kB chunk, fetched on the first Falcon call.
+
 ## Falcon
 
 ```ts
-import { falconAccount, FALCON1024_FIXED, signExtrinsic } from '@taocan/bittensor-mldsa'
+import { falconAccount, FALCON1024_FIXED, signExtrinsic } from '@taocan/bittensor-post-quantum'
 
 const account = await falconAccount(mnemonic) // Falcon-512, fixed key (profile 7)
 const big = await falconAccount(mnemonic, { profile: FALCON1024_FIXED }) // a different address
@@ -78,7 +101,7 @@ The Falcon functions are async because the first call loads the WASM module. Wit
 chain:
 
 ```ts
-import { falconFixedKey, masterFromMnemonic, signFalconPayload, verifyFalconProof } from '@taocan/bittensor-mldsa'
+import { falconFixedKey, masterFromMnemonic, signFalconPayload, verifyFalconProof } from '@taocan/bittensor-post-quantum'
 
 const key = await falconFixedKey(masterFromMnemonic(mnemonic)) // or (master, FALCON1024_FIXED)
 const proof = await signFalconPayload(key, payload) // 1669 bytes: header + signature
@@ -105,14 +128,15 @@ What to know before choosing Falcon:
 ### Loading the WASM module
 
 Nothing to do in Node, browsers and bundlers: the module is embedded as base64 in a file
-that is imported lazily, on the first Falcon call. ML-DSA-only users never load it.
+that is imported lazily, on the first Falcon call. ML-DSA-only users never load it, and
+with the `/mldsa` entry point it is not in their bundle at all.
 
 Cloudflare Workers do not allow compiling WASM from bytes at run time. Import the
 module file (Wrangler compiles it at deploy time) and hand it over once:
 
 ```ts
-import wasm from '@taocan/bittensor-mldsa/falcon.wasm'
-import { setFalconWasm } from '@taocan/bittensor-mldsa'
+import { setFalconWasm } from '@taocan/bittensor-post-quantum'
+import wasm from '@taocan/bittensor-post-quantum/falcon.wasm'
 
 setFalconWasm(wasm)
 ```

@@ -15,6 +15,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
+      # The tarball has the entry points the README promises.
+      - name: Subpath exports resolve from the built package
+        run: |
+          node -e "Promise.all(['', '/mldsa', '/falcon'].map(p => import('@taocan/bittensor-post-quantum' + p))).then(m => { if (!m[1].mldsaAccount || !m[2].falconAccount || !m[0].signExtrinsic) process.exit(1) })"
   # Rebuilds the Falcon WASM module from wasm/ with the pinned toolchain and lockfile
   # and fails unless it is byte-identical to the committed wasm/falcon.wasm.
   wasm:

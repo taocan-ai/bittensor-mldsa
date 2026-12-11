@@ -1,4 +1,4 @@
-bittensor-mldsa
+bittensor-post-quantum (@taocan/bittensor-post-quantum, formerly @taocan/bittensor-mldsa)
 Copyright 2026 the taocan contributors
 
 This product is a TypeScript port of the post-quantum account schemes of subtensor
