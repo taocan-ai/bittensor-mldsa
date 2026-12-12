@@ -1,54 +1,31 @@
 /**
- * Sign Bittensor extrinsics with an ML-DSA-65 (fixed-key, profile 5) account using
- * @polkadot/api. The extrinsic is a normal signed-v4 extrinsic except:
- *   - signer    = MultiAddress::Raw(5367-byte ML-DSA signer address)
- *   - signature = MultiSignature::Ed25519(64 x 0x4d), a fixed carrier with no authority
- * The ML-DSA signature covers the full (call, extensions, implicit) payload: no blake2
- * shortening of payloads over 256 bytes.
+ * Sign Bittensor extrinsics with a post-quantum account of either scheme (ML-DSA-65
+ * fixed-key profile 5, or Falcon-512/1024 profiles 6 to 9) using @polkadot/api.
+ * See extrinsic.ts for the wire shape. Code that only ever uses one scheme can import
+ * the `/mldsa` or `/falcon` entry point instead, which leaves the other scheme (and,
+ * for ML-DSA, the Falcon WASM module) out of its bundle.
  */
 import type { ApiPromise } from '@polkadot/api'
 import type { SubmittableExtrinsic } from '@polkadot/api/types'
-import { u8aConcat, u8aToHex } from '@polkadot/util'
-import { encodeAddress } from '@polkadot/util-crypto'
-import { CARRIER_SIGNATURE, fixedKey, masterFromMnemonic, signPayload } from './mldsa.js'
-import type { FixedKey } from './mldsa.js'
+import type { SignOptions } from './extrinsic.js'
+import { signFalconExtrinsic } from './polkadot-falcon.js'
+import type { FalconAccount } from './polkadot-falcon.js'
+import { signMldsaExtrinsic } from './polkadot-mldsa.js'
+import type { MldsaAccount } from './polkadot-mldsa.js'
 
-export interface MldsaAccount {
-  /** SS58 address (prefix 42). */
-  address: string
-  key: FixedKey
-}
-
-export function mldsaAccount(mnemonic: string, ss58Prefix = 42): MldsaAccount {
-  const key = fixedKey(masterFromMnemonic(mnemonic))
-  return { address: encodeAddress(key.account, ss58Prefix), key }
-}
+export { signWithProof } from './extrinsic.js'
+export type { SignOptions } from './extrinsic.js'
+export { falconAccount, signFalconExtrinsic } from './polkadot-falcon.js'
+export type { FalconAccount, FalconAccountOptions } from './polkadot-falcon.js'
+export { mldsaAccount, signMldsaExtrinsic } from './polkadot-mldsa.js'
+export type { MldsaAccount } from './polkadot-mldsa.js'
 
 /**
  * Sign `tx` (e.g. `api.tx.balances.transferKeepAlive(...)`) and return the signed
  * extrinsic hex, ready for `api.rpc.author.submitExtrinsic` or `submitAndWatchExtrinsic`.
  */
-export async function signExtrinsic(api: ApiPromise, account: MldsaAccount, tx: SubmittableExtrinsic<'promise'>, opts: { tip?: bigint, mortalBlocks?: number } = {}): Promise<`0x${string}`> {
-  const nonce = await api.rpc.system.accountNextIndex(account.address)
-  const { header, mortalLength } = await api.derive.tx.signingInfo(account.address, nonce.toNumber(), opts.mortalBlocks)
-  if (!header)
-    throw new Error('could not read the chain head')
-  const era = api.registry.createType('ExtrinsicEra', { current: header.number, period: mortalLength })
-  const value = {
-    method: tx.method.toHex(),
-    era: era.toHex(),
-    nonce: nonce.toHex(),
-    tip: opts.tip ?? 0n,
-    specVersion: api.runtimeVersion.specVersion.toHex(),
-    transactionVersion: api.runtimeVersion.transactionVersion.toHex(),
-    genesisHash: api.genesisHash.toHex(),
-    blockHash: header.hash.toHex(),
-    mode: 0, // CheckMetadataHash disabled
-    version: 4,
-  }
-  const payload = api.registry.createType('ExtrinsicPayload', value, { version: 4 })
-  const signer = signPayload(account.key, payload.toU8a({ method: true }))
-  const signed = api.tx(api.createType('Call', tx.method.toU8a()))
-  signed.addSignature({ Raw: u8aToHex(signer) } as never, u8aConcat(new Uint8Array([0x00]), CARRIER_SIGNATURE), value as never)
-  return signed.toHex()
+export function signExtrinsic(api: ApiPromise, account: MldsaAccount | FalconAccount, tx: SubmittableExtrinsic<'promise'>, opts: SignOptions = {}): Promise<`0x${string}`> {
+  return 'profile' in account.key
+    ? signFalconExtrinsic(api, account as FalconAccount, tx, opts)
+    : signMldsaExtrinsic(api, account as MldsaAccount, tx, opts)
 }
