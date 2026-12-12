@@ -1,21 +1,31 @@
 {
   "name": "@taocan/bittensor-post-quantum",
   "type": "module",
-  "version": "0.2.1",
-  "description": "Post-quantum ML-DSA-65 (FIPS 204) and Falcon-512/1024 accounts and transaction signing for Bittensor in TypeScript, byte-compatible with subtensor",
+  "version": "0.2.2",
+  "description": "Post-quantum Bittensor accounts and transaction signing in TypeScript: ML-DSA-65 (FIPS 204, Dilithium) and Falcon-512/1024 keys from a 24-word mnemonic, extrinsic signing for @polkadot/api, byte-compatible with subtensor hashed accounts and bittensor-core",
   "license": "Apache-2.0",
   "keywords": [
     "bittensor",
     "subtensor",
-    "post-quantum",
+    "tao",
     "ml-dsa",
+    "ml-dsa-65",
     "dilithium",
     "fips-204",
     "falcon",
     "falcon-512",
     "falcon-1024",
+    "fn-dsa",
+    "post-quantum",
+    "pqc",
+    "quantum-safe",
     "polkadot",
-    "substrate"
+    "substrate",
+    "hashed-account",
+    "wallet",
+    "signer",
+    "typescript",
+    "cloudflare-workers"
   ],
   "sideEffects": false,
   "exports": {
@@ -36,13 +46,21 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
+    "AGENTS.md",
+    "CITATION.cff",
     "LICENSE",
     "MIGRATING.md",
     "NOTICE",
     "README.md",
+    "SECURITY.md",
     "dist",
+    "docs",
     "licenses",
+    "llms-full.txt",
+    "llms.txt",
     "scripts/build-wasm.sh",
+    "src",
+    "!src/falcon-wasm-bytes.ts",
     "wasm/Cargo.lock",
     "wasm/Cargo.toml",
     "wasm/rust-toolchain.toml",
@@ -54,7 +72,8 @@
   "scripts": {
     "build": "node scripts/embed-wasm.mjs && tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('wasm/falcon.wasm','dist/falcon.wasm')\"",
     "test": "node scripts/embed-wasm.mjs && node --import tsx --test test/*.test.ts",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "npm run build && npm test",
+    "examples": "node scripts/run-examples.mjs"
   },
   "peerDependencies": {
     "@polkadot/api": ">=16"

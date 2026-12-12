@@ -12,6 +12,7 @@
  *   import wasm from '@taocan/bittensor-post-quantum/falcon.wasm'
  *   setFalconWasm(wasm)
  */
+/** Exports of the Falcon WASM module. Internal; exposed for advanced embedders. */
 export interface FalconWasm {
   memory: WebAssembly.Memory
   falcon_io: () => number
@@ -22,12 +23,24 @@ export interface FalconWasm {
   falcon_verify: (profile: number, messageLen: number) => number
 }
 
+/** What {@link setFalconWasm} accepts: a compiled module or the raw `falcon.wasm` bytes. */
 export type FalconWasmSource = WebAssembly.Module | Uint8Array | ArrayBuffer
 
 let source: FalconWasmSource | undefined
 let loaded: Promise<FalconWasm> | undefined
 
-/** Use this compiled module (or these bytes) instead of the embedded copy. */
+/**
+ * Use this compiled module (or these bytes) instead of the embedded copy. Call it once,
+ * before the first Falcon call. Required on Cloudflare Workers, which forbid compiling
+ * WASM from bytes at run time; not needed in Node, browsers or bundlers.
+ *
+ * @example
+ * ```ts
+ * import { setFalconWasm } from '@taocan/bittensor-post-quantum'
+ * import wasm from '@taocan/bittensor-post-quantum/falcon.wasm' // Wrangler compiles it
+ * setFalconWasm(wasm)
+ * ```
+ */
 export function setFalconWasm(wasm: FalconWasmSource): void {
   source = wasm
   loaded = undefined

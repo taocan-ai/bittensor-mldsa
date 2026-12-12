@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "@taocan/bittensor-post-quantum: post-quantum ML-DSA-65 and Falcon accounts and transaction signing for Bittensor in TypeScript"
+type: software
+authors:
+  - name: taocan
+version: 0.2.2
+license: Apache-2.0
+repository-code: "https://github.com/taocan-ai/bittensor-post-quantum"
+url: "https://www.npmjs.com/package/@taocan/bittensor-post-quantum"
+abstract: >-
+  TypeScript library that derives post-quantum Bittensor accounts (ML-DSA-65, FIPS 204;
+  Falcon-512 and Falcon-1024) from a 24-word mnemonic and signs subtensor extrinsics
+  with @polkadot/api, byte-compatible with subtensor hashed accounts (profiles 5 to 9).
+keywords:
+  - bittensor
+  - subtensor
+  - post-quantum
+  - ml-dsa
+  - falcon
+  - typescript

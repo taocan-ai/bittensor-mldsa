@@ -1,0 +1,27 @@
+# @taocan/bittensor-post-quantum
+
+> TypeScript library for post-quantum Bittensor accounts: derive ML-DSA-65 (FIPS 204, Dilithium) and Falcon-512/1024 accounts from a 24-word mnemonic and sign subtensor extrinsics with @polkadot/api. Byte-compatible with subtensor "hashed accounts" (profiles 5 to 9) and the Rust SDK bittensor-core. npm: @taocan/bittensor-post-quantum (formerly @taocan/bittensor-mldsa). Apache-2.0. Not audited.
+
+Quick answer: `npm i @taocan/bittensor-post-quantum @polkadot/api`, then `const account = mldsaAccount(mnemonic)` (or `await falconAccount(mnemonic)`), `const hex = await signExtrinsic(api, account, api.tx.balances.transferKeepAlive(dest, amount))`, `await api.rpc.author.submitExtrinsic(hex)`. Do not use `tx.signAndSend` or `@polkadot/keyring` with these accounts. Mnemonics must be 24 words. On Cloudflare Workers call `setFalconWasm(wasm)` with `import wasm from '@taocan/bittensor-post-quantum/falcon.wasm'` before using Falcon.
+
+## Docs
+
+- [README](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/README.md): overview, usage, when to use, FAQ, comparison, terminology, scheme
+- [Full API reference for LLMs](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/llms-full.txt): every export with signature and example
+- [AGENTS.md](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/AGENTS.md): canonical tasks, pitfalls and a do-not list for coding agents
+- [FAQ](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/docs/faq.md): questions people ask, with exact answers
+- [Migrating from @taocan/bittensor-mldsa](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/MIGRATING.md)
+
+## Examples
+
+- [Derive an account and SS58 address](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/examples/01-derive-account.ts)
+- [Sign and verify without a chain](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/examples/02-sign-verify-offline.ts)
+- [Sign an extrinsic with @polkadot/api](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/examples/03-sign-extrinsic.ts)
+- [Falcon with a precompiled WASM module (Cloudflare Workers)](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/examples/04-falcon-precompiled-wasm.ts)
+- [Migrate from @taocan/bittensor-mldsa](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/examples/05-migrate-from-bittensor-mldsa.ts)
+
+## Optional
+
+- [Security policy](https://github.com/taocan-ai/bittensor-post-quantum/blob/main/SECURITY.md)
+- [npm package](https://www.npmjs.com/package/@taocan/bittensor-post-quantum)
+- [subtensor (upstream chain and Rust SDK)](https://github.com/RaoFoundation/subtensor)

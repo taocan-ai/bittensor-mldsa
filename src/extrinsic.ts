@@ -14,8 +14,11 @@ import type { ApiPromise } from '@polkadot/api'
 import type { SubmittableExtrinsic } from '@polkadot/api/types'
 import { u8aConcat, u8aToHex } from '@polkadot/util'
 
+/** Options for extrinsic signing. */
 export interface SignOptions {
+  /** Tip in RAO (1 TAO = 1e9 RAO). Default 0. */
   tip?: bigint
+  /** Mortality period in blocks. Default: what `api.derive.tx.signingInfo` picks. */
   mortalBlocks?: number
 }
 
@@ -24,7 +27,8 @@ const CARRIER = new Uint8Array(64).fill(0x4D)
 
 /**
  * Build the signing payload of `tx` for `address`, let `prove` turn it into the Raw
- * sender proof, and return the signed extrinsic hex.
+ * sender proof, and return the signed extrinsic hex. Low-level: use it only to plug in
+ * a custom prover; otherwise call `signExtrinsic`.
  */
 export async function signWithProof(api: ApiPromise, address: string, tx: SubmittableExtrinsic<'promise'>, prove: (payload: Uint8Array) => Uint8Array | Promise<Uint8Array>, opts: SignOptions = {}): Promise<`0x${string}`> {
   const nonce = await api.rpc.system.accountNextIndex(address)
