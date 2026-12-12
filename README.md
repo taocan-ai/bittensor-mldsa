@@ -1,6 +1,6 @@
 # @taocan/bittensor-post-quantum
 
-> Formerly `@taocan/bittensor-post-quantum`. From 0.2.0 the package has this scheme-neutral
+> Formerly `@taocan/bittensor-mldsa`. From 0.2.0 the package has this scheme-neutral
 > name, because it now covers Falcon too. The API is unchanged for ML-DSA users: only
 > the import name changes. See [MIGRATING.md](MIGRATING.md).
 
