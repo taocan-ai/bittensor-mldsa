@@ -1,5 +1,10 @@
 # @taocan/bittensor-post-quantum
 
+**`@taocan/bittensor-post-quantum` is a TypeScript library that creates post-quantum
+Bittensor accounts (ML-DSA-65 / FIPS 204, and Falcon-512 / Falcon-1024) from a 24-word
+mnemonic and signs subtensor extrinsics with them through `@polkadot/api`, byte-compatible
+with subtensor's "hashed accounts" (profiles 5 to 9) and the Rust SDK `bittensor-core`.**
+
 > Formerly `@taocan/bittensor-mldsa`. From 0.2.0 the package has this scheme-neutral
 > name, because it now covers Falcon too. The API is unchanged for ML-DSA users: only
 > the import name changes. See [MIGRATING.md](MIGRATING.md).
@@ -15,6 +20,11 @@ and signatures match the Rust SDK and the chain accepts them.
   Falcon known-answer vectors.
 - ML-DSA is pure JS (`@noble/post-quantum`). Falcon runs the chain's own backend
   (`fn-dsa` 0.3.0) as a 158 kB WebAssembly module that is only loaded when used.
+- Not independently audited. See [Security](#security).
+
+Docs for AI agents and answer engines: [`llms.txt`](llms.txt),
+[`llms-full.txt`](llms-full.txt) (full API reference), [`AGENTS.md`](AGENTS.md).
+Runnable examples: [`examples/`](examples). FAQ: [`docs/faq.md`](docs/faq.md).
 
 | Scheme | Profile | Public key | Signature | Proof on the wire | Registration |
 | --- | --- | --- | --- | --- | --- |
@@ -26,6 +36,29 @@ and signatures match the Rust SDK and the chain accepts them.
 
 Each scheme and profile gives a **different address** for the same mnemonic. To restore
 a wallet you need the mnemonic and the scheme it was created with.
+
+## When to use it, and when not
+
+Use it when you need to, in JavaScript or TypeScript (Node, browsers, bundlers,
+Cloudflare Workers):
+
+- create or restore a post-quantum (quantum-safe) Bittensor wallet from a 24-word
+  mnemonic and get its SS58 address;
+- sign Bittensor / subtensor transactions (transfers, staking, any `api.tx.*` call) with
+  ML-DSA-65 or Falcon, and submit them with `@polkadot/api`;
+- verify ML-DSA or Falcon hashed-account proofs exactly as the runtime does;
+- get the same addresses as `btcli` / the Rust SDK `bittensor-core` for a PQ wallet.
+
+Do not use it for:
+
+- classical sr25519 / ed25519 Bittensor keys: use `@polkadot/keyring` and
+  `@polkadot/util-crypto`;
+- signing arbitrary messages or HTTP authentication with Falcon (the chain defines only
+  transaction signatures for Falcon accounts, and this package offers no message signing);
+- hotkeys or key roles other than transaction signing (only role 0 is implemented);
+- registering or rotating Falcon rotating-key accounts (profiles 6 and 8): it signs for
+  them, but does not wrap the `HashedAccounts` registration or rotation calls;
+- final FN-DSA (FIPS 206) or generic ML-DSA outside Bittensor: use `@noble/post-quantum`.
 
 ## Install
 
@@ -169,6 +202,85 @@ Constant-time behaviour in WASM depends on the engine's compiler, as it does for
 JavaScript cryptography. Do not sign in an environment where an attacker can measure
 your signing time precisely.
 
+## FAQ
+
+**How do I sign a Bittensor transaction with ML-DSA in TypeScript?**
+`const account = mldsaAccount(mnemonic)`, then
+`const hex = await signExtrinsic(api, account, api.tx.balances.transferKeepAlive(dest, amount))`
+and `await api.rpc.author.submitExtrinsic(hex)`. `api` is an `ApiPromise` from
+`@polkadot/api` connected to a subtensor node. See [Usage](#usage).
+
+**How do I sign a Bittensor transaction with Falcon?**
+The same, with `const account = await falconAccount(mnemonic)` (Falcon-512, profile 7) or
+`await falconAccount(mnemonic, { profile: FALCON1024_FIXED })` (Falcon-1024, profile 9).
+`signExtrinsic` from the package root accepts either account.
+
+**How do I create a post-quantum Bittensor wallet in JavaScript?**
+`const mnemonic = newMnemonic()` (24 words), then `mldsaAccount(mnemonic).address` is the
+SS58 address to fund. Store the mnemonic and the scheme; both are needed to restore.
+
+**Is this the same address as `btcli` / `bittensor-core` gives?**
+Yes for the same mnemonic and the same scheme/profile. The tests check the Rust SDK's
+recovery vectors for ML-DSA-65 (profile 5) and Falcon (profiles 6 to 9).
+
+**What is a subtensor "hashed account"?**
+An account whose 32-byte id is a hash of a commitment to a post-quantum public key
+(`blake2_256(domain || [2, profile] || commitment)`). Every transaction carries the
+public key and signature as the sender (`MultiAddress::Raw`), and the runtime checks that
+they hash to the account. The account bytes are chosen so they are not a valid Ed25519
+or Ristretto point, so no classical key can sign for them.
+
+**Can I use a 12-word mnemonic?** No. Post-quantum wallets need a valid 24-word BIP39
+mnemonic; anything else throws `post-quantum wallets need a valid 24-word mnemonic`.
+
+**Does it work on Cloudflare Workers?** Yes. ML-DSA needs nothing. For Falcon, import
+`@taocan/bittensor-post-quantum/falcon.wasm` and call `setFalconWasm(wasm)` once, or
+import only `/mldsa` to keep the WASM out of the bundle. See
+[Loading the WASM module](#loading-the-wasm-module).
+
+**Is it a JavaScript version of `bittensor-core`?** Only of its post-quantum key
+derivation and signing. It has no wallet files, no `btcli` commands, and no subnet,
+staking or metagraph helpers: build those calls with `@polkadot/api` and sign them here.
+
+**Can I use `tx.signAndSend` or `@polkadot/keyring`?** No. Use `signExtrinsic`, which
+puts the proof in `MultiAddress::Raw` and a fixed carrier in the signature slot, then
+submit the returned hex.
+
+**Is it audited?** No. See [Security](#security).
+
+More in [docs/faq.md](docs/faq.md).
+
+## Comparison
+
+| | This package | `bittensor-core` (Rust SDK in subtensor) | `@polkadot/util-crypto` sr25519 | `@noble/post-quantum` alone |
+| --- | --- | --- | --- | --- |
+| Language | TypeScript / JavaScript | Rust | TypeScript / JavaScript | TypeScript / JavaScript |
+| Post-quantum | yes: ML-DSA-65, Falcon-512/1024 | yes | no (classical Schnorr) | yes (ML-DSA, Falcon, SLH-DSA) |
+| Bittensor hashed-account addresses | yes, same as the SDK | yes (reference) | no | no: raw primitives only |
+| Signs subtensor extrinsics | yes, with `@polkadot/api` | yes | yes (classical accounts) | no |
+| Falcon keys match the chain from a mnemonic | yes (runs `fn-dsa` 0.3.0 in WASM) | yes | n/a | no: same seed gives other keys |
+| Runs in browsers / Workers | yes | no: a Rust crate, not an npm package | yes | yes |
+
+## Terminology
+
+- **Post-quantum (PQ), quantum-safe, quantum-resistant**: signature schemes believed to
+  resist attacks by quantum computers. Here: ML-DSA and Falcon.
+- **ML-DSA = Dilithium = CRYSTALS-Dilithium**, standardized as **FIPS 204**. This package
+  uses **ML-DSA-65** (NIST security level 3).
+- **Falcon = FN-DSA** (draft **FIPS 206**). Bittensor and this package use the *original*
+  Falcon padded signature format, not final FN-DSA. Falcon-512 is level 1, Falcon-1024
+  level 5.
+- **Hashed accounts**: subtensor's post-quantum account scheme (pallet `HashedAccounts`,
+  switch `AdminUtils.HashedAccountsEnabled`), where the account id is a hash of a key
+  commitment.
+- **Profile / crypto type**: the byte that names the scheme: 5 ML-DSA-65 fixed,
+  6 Falcon-512 rotating, 7 Falcon-512 fixed, 8 Falcon-1024 rotating, 9 Falcon-1024 fixed.
+- **Fixed vs rotating**: a fixed account has one key forever and needs no registration; a
+  rotating account is registered on chain and can change its key (by generation).
+- **Proof / signer address**: header (account, version, profile, generation, public key,
+  next commitment) plus signature; sent as `MultiAddress::Raw`.
+- **Coldkey / SS58 address**: the account that holds TAO; SS58 prefix 42.
+
 ## Scheme
 
 ```
@@ -191,7 +303,8 @@ Check it before you rely on them.
 
 This is a port and has not been independently audited, and neither has the Falcon
 backend's use here. Test it with small amounts first. Changing any derivation constant
-changes the resulting addresses.
+changes the resulting addresses. Report vulnerabilities as described in
+[SECURITY.md](SECURITY.md).
 
 ## License
 

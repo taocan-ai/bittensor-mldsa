@@ -19,6 +19,17 @@ jobs:
       - name: Subpath exports resolve from the built package
         run: |
           node -e "Promise.all(['', '/mldsa', '/falcon'].map(p => import('@taocan/bittensor-post-quantum' + p))).then(m => { if (!m[1].mldsaAccount || !m[2].falconAccount || !m[0].signExtrinsic) process.exit(1) })"
+      # The documented examples type-check and run against the built package.
+      - run: npx tsc -p examples/tsconfig.json
+      - run: npm run examples
+      # Extrinsic signing against the public testnet (builds and decodes, never submits).
+      # Non-blocking: it depends on a third-party endpoint.
+      - name: Sign an extrinsic on testnet
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          BITTENSOR_WS: wss://test.finney.opentensor.ai:443
+        run: node --import tsx examples/03-sign-extrinsic.ts
   # Rebuilds the Falcon WASM module from wasm/ with the pinned toolchain and lockfile
   # and fails unless it is byte-identical to the committed wasm/falcon.wasm.
   wasm:

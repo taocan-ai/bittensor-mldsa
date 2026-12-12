@@ -42,19 +42,28 @@ import { shake256 } from '@noble/hashes/sha3.js'
 import { falconWasm } from './falcon-wasm.js'
 import { descriptor, rejectsLegacyPublicKeys, ROLE_TRANSACTION, VERSION } from './mldsa.js'
 
+/** Profile 6: Falcon-512 with a rotating key. Needs on-chain registration (with a reserve). */
 export const FALCON512_ROTATING = 6
+/** Profile 7: Falcon-512 with a fixed key. The default of {@link falconAccount}; no registration. */
 export const FALCON512_FIXED = 7
+/** Profile 8: Falcon-1024 with a rotating key. Needs on-chain registration (with a reserve). */
 export const FALCON1024_ROTATING = 8
+/** Profile 9: Falcon-1024 with a fixed key. No registration. */
 export const FALCON1024_FIXED = 9
+/** A Falcon wire profile (subtensor "crypto type"): 6, 7, 8 or 9. */
 export type FalconProfile = 6 | 7 | 8 | 9
+/** Fixed-key Falcon profiles: 7 (Falcon-512) and 9 (Falcon-1024). */
 export type FalconFixedProfile = 7 | 9
+/** Rotating-key Falcon profiles: 6 (Falcon-512) and 8 (Falcon-1024). */
 export type FalconRotatingProfile = 6 | 8
 
+/** Upper bound of the fixed-key derivation index search (256). */
 export const FALCON_KEY_SEARCH_LIMIT = 256
 /** Largest payload the runtime hashes (16 MiB). */
 export const FALCON_MAX_PAYLOAD_LEN = 16 * 1024 * 1024
 
 const ascii = (s: string) => new TextEncoder().encode(s)
+/** Domain-separation strings of the Falcon scheme (`bittensor/falcon/v1/...`). */
 export const FALCON_DERIVATION_SALT = ascii('bittensor/falcon/v1/derive')
 export const FALCON_KEY_DOMAIN = ascii('bittensor/falcon/v1/key')
 export const FALCON_ACCOUNT_DOMAIN = ascii('bittensor/falcon/v1/account')
@@ -62,6 +71,7 @@ export const FALCON_MESSAGE_DOMAIN = ascii('bittensor/falcon/v1/message')
 export const FALCON_TRANSACTION_DOMAIN = ascii('bittensor/falcon/v1/transaction')
 export const FALCON_TRANSACTION_CONTEXT = ascii('bittensor/falcon/v1/tx')
 
+/** Sizes of a Falcon profile. */
 export interface FalconParams {
   /** Falcon degree: 512 or 1024. */
   degree: 512 | 1024
@@ -77,10 +87,20 @@ export interface FalconParams {
 const PARAMS_512 = { degree: 512, publicKeyLen: 897, secretKeyLen: 1281, signatureLen: 666, headerLen: 1003, proofLen: 1669 } as const
 const PARAMS_1024 = { degree: 1024, publicKeyLen: 1793, secretKeyLen: 2305, signatureLen: 1280, headerLen: 1899, proofLen: 3179 } as const
 
+/** True for 6, 7, 8 and 9. */
 export function isFalconProfile(profile: number): profile is FalconProfile {
   return profile === 6 || profile === 7 || profile === 8 || profile === 9
 }
 
+/**
+ * Sizes of a Falcon profile.
+ *
+ * @example
+ * ```ts
+ * falconParams(7).proofLen // 1669
+ * falconParams(9).proofLen // 3179
+ * ```
+ */
 export function falconParams(profile: number): FalconParams {
   if (!isFalconProfile(profile))
     throw new Error(`unsupported Falcon profile ${profile}`)
@@ -132,6 +152,7 @@ export function falconAccountId(descriptorBytes: Uint8Array): Uint8Array {
   return blake2b(concat(FALCON_ACCOUNT_DOMAIN, descriptorBytes), { dkLen: 32 })
 }
 
+/** A raw Falcon key pair. */
 export interface FalconKeypair {
   publicKey: Uint8Array
   /** Falcon signing key in the standard encoding (f, g, F). */
@@ -157,6 +178,7 @@ export async function falconKeypair(profile: FalconProfile, seed: Uint8Array): P
   }
 }
 
+/** A Falcon wallet key with everything needed to sign. `seed` and `secretKey` are secret. */
 export interface FalconKey {
   profile: FalconProfile
   /** Derivation index of this key's seed. */
@@ -172,6 +194,7 @@ export interface FalconKey {
   initialCommitment: Uint8Array
   /** Commitment the proof names as the next authority. Equal to `commitment` for fixed accounts. */
   nextCommitment: Uint8Array
+  /** 32-byte account id, the bytes behind the SS58 address. */
   account: Uint8Array
 }
 
@@ -181,7 +204,16 @@ async function keyAt(master: Uint8Array, profile: FalconProfile, index: bigint) 
   return { seed, ...pair, commitment: falconCommitment(profile, pair.publicKey) }
 }
 
-/** The wallet's fixed (profile 7 or 9) transaction key, as the official SDK derives it. */
+/**
+ * The wallet's fixed (profile 7 or 9) transaction key, as the official SDK derives it.
+ *
+ * @example
+ * ```ts
+ * import { falconFixedKey, FALCON1024_FIXED, masterFromMnemonic } from '@taocan/bittensor-post-quantum'
+ * const key512 = await falconFixedKey(masterFromMnemonic(mnemonic))
+ * const key1024 = await falconFixedKey(masterFromMnemonic(mnemonic), FALCON1024_FIXED)
+ * ```
+ */
 export async function falconFixedKey(master: Uint8Array, profile: FalconFixedProfile = FALCON512_FIXED): Promise<FalconKey> {
   if (!falconParams(profile).fixed)
     throw new Error('not a fixed Falcon profile')
@@ -266,6 +298,14 @@ function freshRandomness(): Uint8Array {
  * (1669 bytes for Falcon-512, 3179 for Falcon-1024). Signing uses 32 bytes of fresh
  * randomness unless `randomness` is given; the backend also mixes in the key seed and
  * the digest, and verifies the signature before returning it.
+ *
+ * @example
+ * ```ts
+ * import { falconFixedKey, masterFromMnemonic, signFalconPayload, verifyFalconProof } from '@taocan/bittensor-post-quantum'
+ * const key = await falconFixedKey(masterFromMnemonic(mnemonic))
+ * const proof = await signFalconPayload(key, payload) // Uint8Array(1669)
+ * await verifyFalconProof(proof, payload) // true
+ * ```
  */
 export async function signFalconPayload(key: FalconKey, payload: Uint8Array, randomness?: Uint8Array): Promise<Uint8Array> {
   const { secretKeyLen, signatureLen, proofLen, fixed } = falconParams(key.profile)
@@ -327,6 +367,7 @@ export async function verifyFalconSignature(profile: FalconProfile, publicKey: U
   return wasm.falcon_verify(profile, message.length) === 1
 }
 
+/** Fields of a decoded Falcon proof. */
 export interface FalconProof {
   account: Uint8Array
   profile: FalconProfile
@@ -371,6 +412,12 @@ export interface FalconAuthority {
  * Fixed profiles are self-authenticating, so this runs exactly the runtime's stateless
  * checks. A rotating proof only says which key signed; whether that key is authorized
  * is chain state, so rotating proofs need `authority` and are rejected without it.
+ * Returns false, never throws, for malformed input.
+ *
+ * @example
+ * ```ts
+ * if (!(await verifyFalconProof(proof, payload))) throw new Error('bad signature')
+ * ```
  */
 export async function verifyFalconProof(proof: Uint8Array, payload: Uint8Array, authority?: FalconAuthority): Promise<boolean> {
   const p = decodeFalconProof(proof)

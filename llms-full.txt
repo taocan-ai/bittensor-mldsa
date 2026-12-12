@@ -1,0 +1,165 @@
+# @taocan/bittensor-post-quantum: full API reference
+
+> TypeScript library for post-quantum Bittensor accounts: ML-DSA-65 (FIPS 204, Dilithium, profile 5) and Falcon-512 / Falcon-1024 (original Falcon padded format, profiles 6 to 9). Derives accounts from a 24-word BIP39 mnemonic exactly like subtensor's Rust SDK bittensor-core, and signs subtensor extrinsics for @polkadot/api as "hashed accounts". Version 0.2.2. Apache-2.0. Not independently audited. Formerly @taocan/bittensor-mldsa.
+
+## Install
+
+```sh
+npm i @taocan/bittensor-post-quantum @polkadot/api
+```
+
+ESM only. Node >= 20, browsers, bundlers, Cloudflare Workers. `@polkadot/api` (>= 16) is an optional peer dependency, needed only for `signExtrinsic` and friends.
+
+## Entry points
+
+| Import | Contents |
+| --- | --- |
+| `@taocan/bittensor-post-quantum` | everything below; `signExtrinsic` accepts ML-DSA or Falcon accounts |
+| `@taocan/bittensor-post-quantum/mldsa` | ML-DSA section + `mldsaAccount`, `signMldsaExtrinsic`, `signExtrinsic` (= `signMldsaExtrinsic`). Never imports Falcon. Same API as `@taocan/bittensor-mldsa` 0.1 |
+| `@taocan/bittensor-post-quantum/falcon` | Falcon section + `newMnemonic`, `masterFromMnemonic`, `rejectsLegacyPublicKeys`, `setFalconWasm`, `falconAccount`, `signFalconExtrinsic`, `signExtrinsic` (= `signFalconExtrinsic`) |
+| `@taocan/bittensor-post-quantum/falcon.wasm` | the raw Falcon WebAssembly module file |
+
+## Schemes and sizes
+
+| Scheme | Profile | Constant | Public key | Signature | Proof (MultiAddress::Raw) | Registration |
+| --- | --- | --- | --- | --- | --- | --- |
+| ML-DSA-65, fixed | 5 | `FIXED_ALGORITHM` | 1952 | 3309 | 5367 | none |
+| Falcon-512, rotating | 6 | `FALCON512_ROTATING` | 897 | 666 | 1669 | on chain, reserve |
+| Falcon-512, fixed | 7 | `FALCON512_FIXED` | 897 | 666 | 1669 | none |
+| Falcon-1024, rotating | 8 | `FALCON1024_ROTATING` | 1793 | 1280 | 3179 | on chain, reserve |
+| Falcon-1024, fixed | 9 | `FALCON1024_FIXED` | 1793 | 1280 | 3179 | none |
+
+The same mnemonic gives a different address for every profile. SS58 prefix is 42.
+
+## High-level API (@polkadot/api)
+
+### `mldsaAccount(mnemonic: string, ss58Prefix = 42): MldsaAccount`
+
+ML-DSA-65 (profile 5) account from a 24-word mnemonic. Synchronous. Throws `post-quantum wallets need a valid 24-word mnemonic` on a bad mnemonic.
+
+```ts
+import { mldsaAccount } from '@taocan/bittensor-post-quantum'
+const { address, key } = mldsaAccount(mnemonic) // address: SS58 string, key: FixedKey
+```
+
+### `falconAccount(mnemonic: string, options?: FalconAccountOptions): Promise<FalconAccount>`
+
+Falcon account. `options.profile` (default 7 = Falcon-512 fixed; 9 = Falcon-1024 fixed; 6 and 8 rotating), `options.generation` (rotating only; the generation the chain holds; default 0n), `options.ss58Prefix` (default 42). Async: the first call loads the WASM module.
+
+```ts
+import { falconAccount, FALCON1024_FIXED } from '@taocan/bittensor-post-quantum'
+const account = await falconAccount(mnemonic)
+const big = await falconAccount(mnemonic, { profile: FALCON1024_FIXED })
+```
+
+### `signExtrinsic(api: ApiPromise, account: MldsaAccount | FalconAccount, tx: SubmittableExtrinsic<'promise'>, opts?: SignOptions): Promise<0x-prefixed hex string>`
+
+Builds a signed v4 extrinsic: reads the nonce (`system.accountNextIndex`) and a recent block, makes a mortal era, signs the full payload, puts the proof in `MultiAddress::Raw` and a fixed 64-byte `0x4d` carrier in the Ed25519 signature slot. Returns hex for `api.rpc.author.submitExtrinsic` / `submitAndWatchExtrinsic`. `CheckMetadataHash` mode is 0.
+
+```ts
+import { ApiPromise, WsProvider } from '@polkadot/api'
+import { mldsaAccount, signExtrinsic } from '@taocan/bittensor-post-quantum'
+const api = await ApiPromise.create({ provider: new WsProvider('wss://entrypoint-finney.opentensor.ai:443') })
+const account = mldsaAccount(mnemonic)
+const hex = await signExtrinsic(api, account, api.tx.balances.transferKeepAlive(dest, 1_000_000n))
+const hash = await api.rpc.author.submitExtrinsic(hex)
+```
+
+### `signMldsaExtrinsic(api, account: MldsaAccount, tx, opts?)` / `signFalconExtrinsic(api, account: FalconAccount, tx, opts?)`
+
+Single-scheme versions of `signExtrinsic`, same return value.
+
+### `signWithProof(api, address: string, tx, prove: (payload: Uint8Array) => Uint8Array | Promise<Uint8Array>, opts?)`
+
+Low-level: builds the signing payload for `address` and lets `prove` produce the Raw proof. Use only for a custom prover.
+
+### Types
+
+```ts
+interface SignOptions { tip?: bigint /* RAO */; mortalBlocks?: number }
+interface MldsaAccount { address: string; key: FixedKey }
+interface FalconAccount { address: string; key: FalconKey }
+interface FalconAccountOptions { profile?: FalconProfile; generation?: bigint; ss58Prefix?: number }
+```
+
+## Mnemonic and master seed (both schemes)
+
+- `newMnemonic(): string`: random 24-word BIP39 mnemonic.
+- `masterFromMnemonic(mnemonic: string, passphrase = ''): Uint8Array`: first 32 bytes of the BIP39 seed. Throws unless the mnemonic is a valid 24-word phrase.
+- `rejectsLegacyPublicKeys(account: Uint8Array): boolean`: true when the 32 account bytes are neither an Ed25519 nor a Ristretto point (no classical key can sign for them).
+
+## ML-DSA-65 (profile 5)
+
+- `fixedKey(master: Uint8Array): FixedKey`: the wallet's fixed key, as the SDK derives it.
+- `signPayload(key: FixedKey, payload: Uint8Array, randomness?: Uint8Array): Uint8Array`: returns the 5367-byte signer address (header || signature). Hedged with fresh randomness unless `randomness` is given.
+- `verifySignerAddress(address: Uint8Array, payload: Uint8Array): boolean`: the runtime's checks; false on malformed input.
+- `deriveKeySeed(master, profile: number, index: bigint, role = ROLE_TRANSACTION): Uint8Array`: HKDF-SHA512 key seed.
+- `commitment(publicKey): Uint8Array` (64 bytes), `descriptor(profile, initialCommitment): Uint8Array` (66 bytes), `accountId(descriptor): Uint8Array` (32 bytes), `header(key: FixedKey): Uint8Array` (2058 bytes).
+- `interface FixedKey { index: bigint; publicKey: Uint8Array; secretKey: Uint8Array; commitment: Uint8Array; account: Uint8Array }`
+- Constants: `VERSION` (2), `ROTATING_ALGORITHM` (4), `FIXED_ALGORITHM` (5), `PUBLIC_KEY_LEN` (1952), `SIGNATURE_LEN` (3309), `HEADER_LEN` (2058), `SIGNER_ADDRESS_LEN` (5367), `ROLE_TRANSACTION` (0), `KEY_SEARCH_LIMIT` (256), `CARRIER_SIGNATURE` (64 x 0x4d), domains `DERIVATION_SALT`, `KEY_DOMAIN`, `ACCOUNT_DOMAIN`, `TRANSACTION_DOMAIN`, `TRANSACTION_CONTEXT` (`bittensor/ms/v2/...`).
+
+```ts
+import { fixedKey, masterFromMnemonic, signPayload, verifySignerAddress } from '@taocan/bittensor-post-quantum'
+const key = fixedKey(masterFromMnemonic(mnemonic))
+const proof = signPayload(key, payload)
+verifySignerAddress(proof, payload) // true
+```
+
+## Falcon-512 / Falcon-1024 (profiles 6 to 9)
+
+All functions that touch keys or signatures are async (WASM).
+
+- `falconFixedKey(master, profile: 7 | 9 = 7): Promise<FalconKey>`
+- `falconRotatingKey(master, profile: 6 | 8, generation = 0n): Promise<FalconKey>`: account must be registered on chain; `generation` must match the chain.
+- `signFalconPayload(key: FalconKey, payload: Uint8Array, randomness?: Uint8Array): Promise<Uint8Array>`: whole proof (1669 or 3179 bytes).
+- `verifyFalconProof(proof, payload, authority?: FalconAuthority): Promise<boolean>`: fixed profiles are self-authenticating; rotating proofs need `authority` (descriptor, generation, commitment from chain state) and are rejected without it.
+- `verifyFalconSignature(profile, publicKey, message, signature): Promise<boolean>`: bare Falcon padded signature check (fn-dsa-vrfy).
+- `decodeFalconProof(proof): FalconProof | undefined`: split a proof into `{ account, profile, generation, publicKey, nextCommitment, signature, header }`.
+- `falconKeypair(profile, seed: Uint8Array /* 32 bytes */): Promise<FalconKeypair>`: `{ publicKey, secretKey }` as the chain's backend derives them.
+- `deriveFalconKeySeed(master, profile, index: bigint, role = ROLE_TRANSACTION)`, `falconCommitment(profile, publicKey)`, `falconAccountId(descriptor)`, `falconDescriptor(key)`, `falconHeader(key)`, `falconTransactionDigest(header, payload)` (64-byte digest Falcon signs).
+- `isFalconProfile(n): n is FalconProfile`, `falconParams(profile): FalconParams` (`{ degree, fixed, publicKeyLen, secretKeyLen, signatureLen, headerLen, proofLen }`).
+- `interface FalconKey { profile; index; generation; seed; publicKey; secretKey; commitment; initialCommitment; nextCommitment; account }`
+- `interface FalconAuthority { descriptor: Uint8Array; generation: bigint; commitment: Uint8Array }`
+- Types: `FalconProfile` (6|7|8|9), `FalconFixedProfile` (7|9), `FalconRotatingProfile` (6|8).
+- Constants: `FALCON512_ROTATING` (6), `FALCON512_FIXED` (7), `FALCON1024_ROTATING` (8), `FALCON1024_FIXED` (9), `FALCON_KEY_SEARCH_LIMIT` (256), `FALCON_MAX_PAYLOAD_LEN` (16 MiB), domains `FALCON_DERIVATION_SALT`, `FALCON_KEY_DOMAIN`, `FALCON_ACCOUNT_DOMAIN`, `FALCON_MESSAGE_DOMAIN`, `FALCON_TRANSACTION_DOMAIN`, `FALCON_TRANSACTION_CONTEXT` (`bittensor/falcon/v1/...`).
+
+```ts
+import { falconFixedKey, masterFromMnemonic, signFalconPayload, verifyFalconProof } from '@taocan/bittensor-post-quantum'
+const key = await falconFixedKey(masterFromMnemonic(mnemonic))
+const proof = await signFalconPayload(key, payload)
+await verifyFalconProof(proof, payload) // true
+```
+
+## WASM loading
+
+- `setFalconWasm(wasm: FalconWasmSource): void` with `type FalconWasmSource = WebAssembly.Module | Uint8Array | ArrayBuffer`. Call once before the first Falcon call. Needed only where compiling WASM from bytes at run time is forbidden (Cloudflare Workers). Elsewhere the embedded module loads lazily on the first Falcon call; ML-DSA users never load it.
+
+```ts
+import { setFalconWasm } from '@taocan/bittensor-post-quantum'
+import wasm from '@taocan/bittensor-post-quantum/falcon.wasm'
+setFalconWasm(wasm)
+```
+
+## Scheme (ML-DSA-65)
+
+```
+master    = BIP39 seed(mnemonic)[0..32]
+key seed  = HKDF-SHA512(salt "bittensor/ms/v2/derive", master, info SCALE(2, 5, role 0, u64 index))
+            (the first index whose account isn't a valid Ed25519/Ristretto point)
+commit    = SHAKE256("bittensor/ms/v2/key" || [2,4] || pk, 64)
+account   = blake2_256("bittensor/ms/v2/account" || [2,5] || commit)
+signature = ML-DSA-65.sign("bittensor/ms/v2/transaction" || header || payload, ctx "bittensor/ms/v2/tx")
+```
+
+Falcon uses the same structure with `bittensor/falcon/v1/...` domains, the profile inside the commitment, and a SHAKE256 transcript that Falcon signs (see `src/falcon.ts`).
+
+## Rules and pitfalls
+
+- 24-word mnemonics only. Store the scheme/profile with the mnemonic; addresses differ per profile.
+- Only the transaction key role (0) exists; no hotkey derivation, no message signing.
+- Use `signExtrinsic` + `submitExtrinsic`; never `signAndSend` or `@polkadot/keyring` for these accounts.
+- `signExtrinsic` fetches the next nonce each call; sign the next transaction after the previous is in the pool.
+- Extrinsics are mortal; sign right before submitting.
+- Falcon here is the original padded Falcon, not final FN-DSA (FIPS 206); `@noble/post-quantum` Falcon derives different keys from the same seed.
+- The chain can disable PQ accounts with `AdminUtils.HashedAccountsEnabled`.
+- Not audited; test with small amounts.

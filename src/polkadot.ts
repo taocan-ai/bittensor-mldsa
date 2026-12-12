@@ -23,6 +23,19 @@ export type { MldsaAccount } from './polkadot-mldsa.js'
 /**
  * Sign `tx` (e.g. `api.tx.balances.transferKeepAlive(...)`) and return the signed
  * extrinsic hex, ready for `api.rpc.author.submitExtrinsic` or `submitAndWatchExtrinsic`.
+ * Takes an ML-DSA or a Falcon account. Do not use `tx.signAndSend`: the post-quantum
+ * proof must travel as `MultiAddress::Raw`, which this function builds.
+ *
+ * @example
+ * ```ts
+ * import { ApiPromise, WsProvider } from '@polkadot/api'
+ * import { mldsaAccount, signExtrinsic } from '@taocan/bittensor-post-quantum'
+ *
+ * const api = await ApiPromise.create({ provider: new WsProvider('wss://entrypoint-finney.opentensor.ai:443') })
+ * const account = mldsaAccount(mnemonic)
+ * const hex = await signExtrinsic(api, account, api.tx.balances.transferKeepAlive(dest, 1_000_000n))
+ * const hash = await api.rpc.author.submitExtrinsic(hex)
+ * ```
  */
 export function signExtrinsic(api: ApiPromise, account: MldsaAccount | FalconAccount, tx: SubmittableExtrinsic<'promise'>, opts: SignOptions = {}): Promise<`0x${string}`> {
   return 'profile' in account.key
